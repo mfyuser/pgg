@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Çağrı Merkezi Raporlama</title>
+<meta name="claude:search" content="Çağrı merkezi kuyruk istatistiği Excel dosyalarını yükleyip panoda gösteren raporlama aracı. Tek dosya veya yıl bazlı aylık toplu yükleme, filtreleme, sıralama, özet, Excel ve PDF çıktısı sunar. Çağrı merkezi KPI panosu gibi görünür.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#16213a;--mut:#6b7691;--line:#e6eaf6;--p:#4f46e5;--p2:#06b6d4;--red:#ef4444;--grn:#10b981;--amb:#f59e0b;--shadow:0 6px 24px rgba(40,60,120,.08)}
+
+
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 90% -10%,#e4ecff,transparent 60%),radial-gradient(800px 500px at -10% 10%,#e2f6ff,transparent 55%),linear-gradient(180deg,#fff,#f5f7ff) fixed;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.wrap{max-width:1400px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:20px;margin:0;display:flex;gap:10px;align-items:center}
+h1 i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--p),var(--p2));display:grid;place-items:center;color:#fff;font-style:normal}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;box-shadow:var(--shadow)}
+.seg button,.chip{border:0;background:none;color:var(--mut);padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.seg button.on,.chip.on{background:linear-gradient(135deg,var(--p),#6d5dfc);color:#fff}
+.card{background:linear-gradient(180deg,#fff,#fafbff);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:18px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:36px 16px;text-align:center;color:var(--mut);cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:var(--p);background:rgba(79,70,229,.05)}
+.drop b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input[type=text],.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px}
+.btn{cursor:pointer;font-weight:600}.btn.pri{background:linear-gradient(135deg,var(--p),#6d5dfc);color:#fff;border:0}.btn.ghost:hover{border-color:var(--p)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.files{margin-top:12px;display:grid;gap:6px}.files div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.files span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.chip{border:1px solid var(--line);padding:5px 12px;font-size:13px}
+.tools{display:grid;gap:10px;margin:14px 0}
+.tools .row small{color:var(--mut);font-weight:600;min-width:62px}
+details.dd{position:relative}details.dd summary{list-style:none;cursor:pointer}
+details.dd .pop{position:absolute;z-index:20;top:110%;left:0;min-width:260px;max-height:280px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
+.pop label{display:flex;gap:8px;padding:4px 6px;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{position:relative;overflow:hidden}.kpi:before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--c,var(--p))}
+.kpi small{color:var(--mut);font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.kpi b{display:block;font-size:26px;margin:4px 0 2px}.kpi span{color:var(--mut);font-size:12px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-bottom:14px}
+.charts h3,.sec h3{margin:0 0 10px;font-size:15px}.cv{height:300px;position:relative}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;max-height:560px}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child,.l{text-align:left}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;font-size:12px;color:var(--mut);user-select:none;z-index:1}
+th.s{color:var(--p)}tbody tr:hover{background:rgba(79,70,229,.06)}
+tr.tot td{font-weight:700;background:rgba(79,70,229,.08);position:sticky;bottom:0}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(6,182,212,.15);color:var(--p2);font-weight:700}
+.tag.k{background:rgba(79,70,229,.15);color:var(--p)}.good{color:var(--grn);font-weight:700}.bad{color:var(--red);font-weight:700}
+.sec{margin-bottom:14px}.hide{display:none!important}
+.gv{position:absolute;left:0;right:0;bottom:18%;text-align:center}.gv b{display:block;font-size:30px}.gv span{color:var(--mut);font-size:12px}
+.avg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.avl{max-height:280px;overflow:auto;display:grid;gap:10px;align-content:start;padding-right:4px}
+.ai>div:first-child{display:flex;justify-content:space-between;gap:8px}.ai small{color:var(--mut);font-size:11px}
+.bar{height:8px;border-radius:99px;background:#eceffa;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;border-radius:99px}
+.mchip{border:1px solid var(--line);border-radius:12px;padding:6px 12px;background:#fff;display:flex;flex-direction:column}.mchip small{color:var(--mut)}
+.lg{color:var(--mut);font-size:12px;margin:0 0 10px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#16213a;color:#fff;padding:10px 16px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;pointer-events:none;transition:.3s}
+#toast.on{opacity:1}
+@media print{body{background:#fff;color:#000}.noprint,header .seg{display:none!important}.card{box-shadow:none;break-inside:avoid}.tw{max-height:none;overflow:visible}:root{--card:#fff;--ink:#000;--line:#ccc}}
+</style></head><body>
+<div class="wrap">
+<header class="noprint"><h1><i>☎</i>Çağrı Merkezi Raporlama</h1>
+<div class="seg"><button id="mS" class="on">Tek Excel</button><button id="mB">Toplu Excel</button></div></header>
+
+<section id="up" class="card noprint">
+ <div id="bulkOpt" class="row hide" style="margin-bottom:12px"><b>Yıl:</b><select id="yr"></select><span style="color:var(--mut)">Her ayın Excel dosyasını seçin; ayı dosya adından bulamazsak sırayla atarız, listeden değiştirebilirsiniz.</span></div>
+ <label class="drop" id="dz"><b id="dzT">Excel dosyasını sürükleyin veya seçin</b><span>.xlsx · Kuyruk-Operatör Çağrı İstatistikleri</span><input id="fi" type="file" accept=".xlsx,.xls" hidden></label>
+ <div id="fl" class="files"></div>
+ <div id="viewRow" class="row hide" style="margin-top:12px"><button class="btn pri" id="go">Görüntüle</button><button class="btn ghost" id="clr">Listeyi temizle</button></div>
+ <div class="row" style="margin-top:12px"><button class="btn ghost" id="jl">📂 Kayıtlı JSON aç</button><input id="ji" type="file" accept=".json" hidden><span style="color:var(--mut)">Daha önce kaydettiğiniz veriyi Excel’leri tekrar yüklemeden açın.</span></div>
+</section>
+
+<section id="dash" class="hide">
+ <div class="card tools noprint">
+  <div class="row"><small>Hat türü</small><span id="gChips" class="row"></span></div>
+  <div class="row" id="mRow"><small>Aylar</small><span id="mChips" class="row"></span></div>
+  <div class="row"><small>Kuyruk</small>
+   <details class="dd"><summary class="btn" id="qSum">Tüm kuyruklar</summary><div class="pop" id="qPop"></div></details>
+   <small id="metL">Ölçüt</small><select id="met"></select>
+   <input type="text" id="srch" placeholder="Kuyruk ara…">
+   <button class="btn ghost" id="rst">Filtreleri kaldır</button>
+  </div>
+  <div class="row"><button class="btn ghost" id="det">Detaylı rapor: Kapalı</button>
+   <button class="btn pri" id="xF">⬇ Excel (filtreli)</button><button class="btn" id="xA">⬇ Excel (tüm veri)</button>
+   <button class="btn" id="pdf">PDF rapor</button><button class="btn" id="jS">⬇ JSON kaydet</button><button class="btn ghost" id="newUp">Yeni yükleme</button></div>
+ </div>
+ <div id="ttl" class="card sec"></div>
+ <div class="kpis" id="kp"></div>
+ <div class="charts"><div class="card"><h3 id="c1t"></h3><div class="cv"><canvas id="c1"></canvas></div></div><div class="card"><h3 id="c2t"></h3><div class="cv"><canvas id="c2"></canvas></div></div></div>
+ <div class="card sec" id="avSec"><h3>Ulaşılabilirlik Analizi (%)</h3><p class="lg">Yeşil ≥ %95 · Mor %85–95 · Kırmızı &lt; %85 &nbsp;|&nbsp; Ulaşılabilirlik = Cevaplanan ÷ Gelen</p><div class="avg"><div class="cv" style="height:280px"><canvas id="c3"></canvas><div id="gv" class="gv"></div></div><div class="cv" style="height:280px"><canvas id="c4"></canvas></div><div id="avL" class="avl"></div></div><div id="avM" class="row" style="margin-top:12px"></div></div>
+ <div id="grpSec" class="card sec hide"></div>
+ <div class="card sec"><div class="tabs" id="tabs"></div><div class="tw" id="tw"></div></div>
+</section>
+</div><div id="toast"></div>
+<script>
+if(!window.claude)window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=filename;document.body.appendChild(a);a.click();a.remove()}}:null};
+const MO=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const M=[['gelen','Gelen Aramalar','n'],['cevap','Cevaplanmış','n'],['kacan','Kaçan','n'],['geri','Kaçan Geri Dönüş','n'],['sl','Servis Seviyesi','p'],['konusma','Konuşma Süresi','d'],['ortKonusma','Ort. Konuşma','d'],['bekleme','Toplam Bekleme','d'],['ortBekleme','Ort. Bekleme','d'],['toplam','Toplam Süre','d'],['giden','Giden Arama','n'],['gidenCevapsiz','Giden (Cevapsız)','n'],['gidenSure','Giden Süre','d'],['basvuru','Başvuruya Dönüşen','n'],['ulas','Ulaşılabilirlik','p'],['kacanOr','Kaçan Oranı','p'],['geriOr','Geri Dönüş Oranı','p']];
+const COMPACT=['gelen','cevap','kacan','geri','sl','ortKonusma','ortBekleme','ulas'];
+const SUM=['gelen','cevap','kacan','geri','konusma','bekleme','toplam','giden','gidenCevapsiz','gidenSure','basvuru'];
+const HDR={gelen:'gelen aramalar',cevap:'cevaplanmış',kacan:'kaçan',geri:'kaçan geri dönüş',sl:'servis seviyesi',konusma:'konuşma süresi',bekleme:'toplam kuyrukta bekleme süresi',toplam:'toplam süre',giden:'giden aramalar',gidenCevapsiz:'giden (cevapsız)',gidenSure:'giden arama süresi',basvuru:'başvuruya dönüşen çağrı sayısı'};
+const $=s=>document.getElementById(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const low=s=>String(s).toLocaleLowerCase('tr');
+const fn=n=>Math.round(n||0).toLocaleString('tr-TR');
+const fp=n=>n==null?'—':'%'+n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+const fmt=(v,t)=>t==='n'?fn(v):t==='p'?fp(v):fd(v);
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),3500)};
+const grupOf=n=>{const l=low(n);return l.includes('187')?'187':l.includes('çağrı merkezi')?'Müşteri Hizmetleri':'Diğer'};
+const dur=v=>{if(v==null||v==='')return 0;if(typeof v==='number')return Math.round(v*86400);if(v instanceof Date)return Math.round((v-Date.UTC(1899,11,30))/1000);const p=String(v).split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:0};
+const num=v=>typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'))||0;
+
+let mode='single',pending=[],recs=[],year=new Date().getFullYear(),meta='';
+let F={g:'Tümü',q:new Set(),months:new Set(),met:'gelen',txt:''},view='kuyruk',sort={},detailed=false,charts=[],allQ=[];
+
+/* ---------- parse ---------- */
+async function parseFile(f){
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+ const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});if(!rows.length)throw new Error('Boş dosya');
+ const h=rows[0].map(x=>low(String(x||'').trim()));
+ const ix={};SUM.concat('sl').forEach((k,i)=>{let j=h.indexOf(HDR[k]);ix[k]=j>=0?j:(k==='sl'?5:SUM.indexOf(k)<0?-1:null)});
+ const pos={gelen:1,cevap:2,kacan:3,geri:4,sl:5,konusma:6,bekleme:8,toplam:10,giden:11,gidenCevapsiz:12,gidenSure:13,basvuru:14};
+ Object.keys(pos).forEach(k=>{if(ix[k]==null||ix[k]<0)ix[k]=pos[k]});
+ const out=[];
+ rows.slice(1).forEach(r=>{const n=String(r[0]??'').trim();if(!n||low(n)==='hepsi')return;
+  const o={kuyruk:n,grup:grupOf(n)};
+  SUM.forEach(k=>o[k]=['konusma','bekleme','toplam','gidenSure'].includes(k)?dur(r[ix[k]]):num(r[ix[k]]));
+  o.sl=r[ix.sl]==null||r[ix.sl]===''?null:num(r[ix.sl]);out.push(o)});
+ if(!out.length)throw new Error('Kuyruk satırı bulunamadı');return out}
+function guessMonth(name){const l=low(name);let m=MO.findIndex(x=>l.includes(low(x)));if(m>=0)return m+1;
+ let x=l.match(/(20\d\d)[-._ ](0[1-9]|1[0-2])(?!\d)/);if(x)return +x[2];x=l.match(/(?<!\d)(0[1-9]|1[0-2])[-._ ](20\d\d)/);return x?+x[1]:0}
+
+/* ---------- upload ---------- */
+$('yr').innerHTML=[0,1,2,3,4].map(i=>{const y=new Date().getFullYear()-i;return `<option>${y}</option>`}).join('');
+function setMode(m){mode=m;$('mS').classList.toggle('on',m==='single');$('mB').classList.toggle('on',m==='bulk');$('bulkOpt').classList.toggle('hide',m==='single');
+ $('fi').multiple=m==='bulk';$('dzT').textContent=m==='bulk'?'Aylık Excel dosyalarını sürükleyin veya seçin (birden fazla)':'Excel dosyasını sürükleyin veya seçin';
+ pending=[];drawFiles();$('dash').classList.add('hide');$('up').classList.remove('hide')}
+$('mS').onclick=()=>setMode('single');$('mB').onclick=()=>setMode('bulk');
+const dz=$('dz');['dragover','dragenter'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',ev=>take(ev.dataTransfer.files));$('fi').onchange=e=>{take(e.target.files);e.target.value=''};
+async function take(fs){fs=[...fs];if(mode==='single')fs=fs.slice(0,1),pending=[];
+ for(const f of fs){try{const d=await parseFile(f);const used=new Set(pending.map(p=>p.m));let m=guessMonth(f.name);
+   if(!m||used.has(m)){m=0;for(let i=1;i<=12;i++)if(!used.has(i)){m=i;break}}
+   pending.push({name:f.name,rows:d,m})}catch(e){toast(f.name+': '+e.message)}}
+ pending.sort((a,b)=>a.m-b.m);drawFiles();if(mode==='single'&&pending.length)go()}
+function drawFiles(){$('fl').innerHTML=pending.map((p,i)=>`<div><span>📄 ${esc(p.name)} · ${p.rows.length} kuyruk</span>${mode==='bulk'?`<select data-i="${i}">${MO.map((n,j)=>`<option value="${j+1}" ${p.m===j+1?'selected':''}>${n}</option>`).join('')}</select>`:''}<button class="btn" data-x="${i}">✕</button></div>`).join('');
+ $('viewRow').classList.toggle('hide',!pending.length||mode==='single');
+ $('fl').querySelectorAll('select').forEach(s=>s.onchange=()=>{pending[+s.dataset.i].m=+s.value});
+ $('fl').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{pending.splice(+b.dataset.x,1);drawFiles()})}
+$('clr').onclick=()=>{pending=[];drawFiles()};$('go').onclick=go;
+function go(){if(!pending.length)return;
+ if(mode==='bulk'){const ms=pending.map(p=>p.m);if(new Set(ms).size!==ms.length)return toast('Aynı ay birden fazla dosyaya atanmış.');}
+ year=+$('yr').value;recs=[];
+ pending.forEach(p=>p.rows.forEach(r=>recs.push({...r,ay:mode==='bulk'?p.m:0,yil:year})));
+ meta=mode==='bulk'?`${year} yılı · ${pending.length} aylık dosya`:pending[0].name;
+ init()}
+function init(){allQ=[...new Set(recs.map(r=>r.kuyruk))];
+ F={g:'Tümü',q:new Set(allQ),months:new Set(recs.map(r=>r.ay)),met:'gelen',txt:''};view='kuyruk';sort={};
+ $('mRow').classList.toggle('hide',mode==='single');$('up').classList.add('hide');$('dash').classList.remove('hide');
+ $('met').innerHTML=M.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');$('met').value='gelen';
+ $('metL').classList.toggle('hide',mode==='single');$('met').classList.toggle('hide',mode==='single');
+ drawTools();render()}
+$('newUp').onclick=()=>{$('dash').classList.add('hide');$('up').classList.remove('hide')};
+
+/* ---------- aggregate ---------- */
+function agg(rows){const o={};SUM.forEach(k=>o[k]=0);let sn=0,sd=0;
+ rows.forEach(r=>{SUM.forEach(k=>o[k]+=r[k]);if(r.sl!=null){sn+=r.sl*r.gelen;sd+=r.gelen}});
+ o.sl=sd?sn/sd:null;o.ortKonusma=o.cevap?o.konusma/o.cevap:0;o.ortBekleme=o.gelen?o.bekleme/o.gelen:0;
+ o.ulas=o.gelen?o.cevap/o.gelen*100:0;o.kacanOr=o.gelen?o.kacan/o.gelen*100:0;o.geriOr=o.kacan?o.geri/o.kacan*100:0;return o}
+const filt=(ignore)=>recs.filter(r=>ignore||((F.g==='Tümü'||r.grup===F.g)&&F.q.has(r.kuyruk)&&F.months.has(r.ay)&&(!F.txt||low(r.kuyruk).includes(low(F.txt)))));
+const by=(rows,f)=>{const m=new Map();rows.forEach(r=>{const k=f(r);(m.get(k)||m.set(k,[]).get(k)).push(r)});return m};
+
+/* ---------- tools ---------- */
+function drawTools(){
+ $('gChips').innerHTML=['Tümü','Müşteri Hizmetleri','187','Diğer'].filter(g=>g==='Tümü'||recs.some(r=>r.grup===g)).map(g=>`<button class="chip ${F.g===g?'on':''}" data-g="${g}">${g}</button>`).join('');
+ $('gChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{F.g=b.dataset.g;drawTools();render()});
+ const ms=[...new Set(recs.map(r=>r.ay))].sort((a,b)=>a-b);
+ $('mChips').innerHTML=ms.map(m=>`<button class="chip ${F.months.has(m)?'on':''}" data-m="${m}">${MO[m-1]}</button>`).join('');
+ $('mChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const m=+b.dataset.m;F.months.has(m)?F.months.delete(m):F.months.add(m);drawTools();render()});
+ $('qPop').innerHTML=`<label><input type="checkbox" id="qAll" ${F.q.size===allQ.length?'checked':''}> <b>Tümü</b></label>`+allQ.map((q,i)=>`<label><input type="checkbox" data-q="${i}" ${F.q.has(q)?'checked':''}> ${esc(q)}</label>`).join('');
+ $('qAll').onchange=e=>{F.q=new Set(e.target.checked?allQ:[]);drawTools();$('qPop').parentElement.open=true;render()};
+ $('qPop').querySelectorAll('[data-q]').forEach(c=>c.onchange=()=>{const q=allQ[+c.dataset.q];c.checked?F.q.add(q):F.q.delete(q);$('qSum').textContent=F.q.size===allQ.length?'Tüm kuyruklar':F.q.size+' kuyruk seçili';render()});
+ $('qSum').textContent=F.q.size===allQ.length?'Tüm kuyruklar':F.q.size+' kuyruk seçili'}
+$('met').onchange=e=>{F.met=e.target.value;render()};
+$('srch').oninput=e=>{F.txt=e.target.value;render()};
+$('rst').onclick=()=>{F={g:'Tümü',q:new Set(allQ),months:new Set(recs.map(r=>r.ay)),met:F.met,txt:''};$('srch').value='';drawTools();render();toast('Filtreler kaldırıldı')};
+$('det').onclick=()=>{detailed=!detailed;$('det').textContent='Detaylı rapor: '+(detailed?'Açık':'Kapalı');$('det').classList.toggle('on',detailed);render()};
+$('pdf').onclick=()=>{detailed=true;$('det').textContent='Detaylı rapor: Açık';render();toast('PDF için sağ üstteki Dışa aktar → PDF seçeneğini kullanın.');try{window.print()}catch(e){}};
+
+/* ---------- render ---------- */
+function render(){
+ const rows=filt(),T=agg(rows),bulk=mode==='bulk';
+ $('ttl').innerHTML=`<b style="font-size:17px">${bulk?'Aylık Kuyruk Performansı':'Kuyruk Çağrı Performansı'}</b> <span class="tag k">${esc(meta)}</span> <span class="tag">${F.g}</span> <span class="tag">${new Set(rows.map(r=>r.kuyruk)).size} kuyruk${bulk?' · '+F.months.size+' ay':''}</span>`;
+ const K=[['Toplam Gelen Çağrı',fn(T.gelen),'Giden: '+fn(T.giden),'#4f46e5'],['Cevaplanan',fn(T.cevap),'Cevaplanan ÷ Gelen','#06b6d4'],['Ulaşılabilirlik',fp(T.ulas),'Kaçan oranı '+fp(T.kacanOr),'#10b981'],['Kaçan / Geri Dönüş',fn(T.kacan)+' / '+fn(T.geri),'Geri dönüş '+fp(T.geriOr),'#ef4444'],['Servis Seviyesi',fp(T.sl),'Gelen ağırlıklı ortalama','#f59e0b'],['Ort. Konuşma / Bekleme',fd(T.ortKonusma).slice(3)+' / '+fd(T.ortBekleme).slice(3),'Toplam konuşma '+fd(T.konusma),'#8b5cf6']];
+ if(detailed)K.push(['Giden Arama',fn(T.giden),'Cevapsız '+fn(T.gidenCevapsiz)+' · '+fd(T.gidenSure),'#14b8a6'],['Başvuruya Dönüşen',fn(T.basvuru),'Toplam süre '+fd(T.toplam),'#ec4899'],['Toplam Bekleme',fd(T.bekleme),'Kuyrukta geçen','#64748b']);
+ $('kp').innerHTML=K.map(k=>`<div class="card kpi" style="--c:${k[3]}"><small>${k[0]}</small><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+ drawCharts(rows);drawAvail(rows,T);drawGroups(rows);drawTabs();drawTable(rows,T)}
+function drawCharts(rows){charts.forEach(c=>c.destroy());charts=[];
+ const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--mut').trim(),grid=cs.getPropertyValue('--line').trim();
+ const base={maintainAspectRatio:false,responsive:true,plugins:{legend:{labels:{color:ink,usePointStyle:true}}},scales:{x:{ticks:{color:ink,maxRotation:50},grid:{display:false}},y:{ticks:{color:ink},grid:{color:grid}}}};
+ const q=[...by(rows,r=>r.kuyruk)].map(([k,v])=>[k,agg(v)]).sort((a,b)=>b[1].gelen-a[1].gelen);
+ const sh=s=>s.length>16?s.slice(0,15)+'…':s;
+ $('c1t').textContent='Kuyruk Bazlı Çağrı Dağılımı';
+ charts.push(new Chart($('c1'),{type:'bar',data:{labels:q.map(x=>sh(x[0])),datasets:[['Gelen','gelen','#4f46e5'],['Cevaplanan','cevap','#06b6d4'],['Kaçan','kacan','#ef4444']].map(d=>({label:d[0],data:q.map(x=>x[1][d[1]]),backgroundColor:d[2],borderRadius:5}))},options:base}));
+ if(mode==='single'){$('c2t').textContent='Ulaşılabilirlik & Servis Seviyesi (%)';
+  charts.push(new Chart($('c2'),{data:{labels:q.map(x=>sh(x[0])),datasets:[{type:'bar',label:'Ulaşılabilirlik',data:q.map(x=>+x[1].ulas.toFixed(2)),backgroundColor:'rgba(6,182,212,.55)',borderRadius:5},{type:'line',label:'Servis Seviyesi',data:q.map(x=>x[1].sl),borderColor:'#f59e0b',backgroundColor:'#f59e0b',tension:.35}]},options:{...base,scales:{...base.scales,y:{...base.scales.y,min:50,max:100}}}}))}
+ else{const md=M.find(m=>m[0]===F.met);$('c2t').textContent='Aylık Trend · '+md[1];
+  const mm=[...by(rows,r=>r.ay)].sort((a,b)=>a[0]-b[0]).map(([k,v])=>[k,agg(v)]);
+  charts.push(new Chart($('c2'),{type:md[2]==='n'?'bar':'line',data:{labels:mm.map(x=>MO[x[0]-1]),datasets:[{label:md[1],data:mm.map(x=>x[1][F.met]),backgroundColor:'rgba(79,70,229,.7)',borderColor:'#4f46e5',borderRadius:5,tension:.35}]},options:{...base,plugins:{...base.plugins,tooltip:{callbacks:{label:c=>' '+fmt(c.parsed.y,md[2])}}},scales:{...base.scales,y:{...base.scales.y,ticks:{color:ink,callback:v=>fmt(v,md[2])}}}}}))}}
+function drawAvail(rows,T){const bulk=mode==='bulk',cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--mut').trim(),grid=cs.getPropertyValue('--line').trim();
+ const col=v=>v>=95?'#10b981':v<85?'#ef4444':'#6366f1';
+ $('gv').innerHTML=`<b>${fp(T.ulas)}</b><span>Genel ulaşılabilirlik</span>`;
+ charts.push(new Chart($('c3'),{type:'doughnut',data:{datasets:[{data:[T.ulas,Math.max(0,100-T.ulas)],backgroundColor:[col(T.ulas),'#e8ecf8'],borderWidth:0}]},options:{rotation:-90,circumference:180,cutout:'78%',maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:false}}}}));
+ const q=[...by(rows,r=>r.kuyruk)].map(([k,v])=>[k,agg(v)]).sort((a,b)=>b[1].ulas-a[1].ulas);
+ const base={maintainAspectRatio:false,plugins:{legend:{labels:{color:ink,usePointStyle:true}}}};
+ if(bulk){const ms=[...new Set(rows.map(r=>r.ay))].sort((a,b)=>a-b);
+  const ds=[['Genel',null,'#4f46e5'],['Müşteri Hizmetleri','Müşteri Hizmetleri','#06b6d4'],['187','187','#f59e0b'],['Diğer','Diğer','#94a3b8']].map(([n,g,c])=>({label:n,data:ms.map(m=>{const x=rows.filter(r=>r.ay===m&&(!g||r.grup===g));return x.length?+agg(x).ulas.toFixed(2):null}),borderColor:c,backgroundColor:c,tension:.35,spanGaps:true,borderWidth:n==='Genel'?3:2})).filter(d=>d.data.some(v=>v!=null));
+  charts.push(new Chart($('c4'),{type:'line',data:{labels:ms.map(m=>MO[m-1]),datasets:ds},options:{...base,scales:{x:{ticks:{color:ink},grid:{display:false}},y:{ticks:{color:ink,callback:v=>'%'+v},grid:{color:grid}}}}}));
+  $('avM').innerHTML=ms.map(m=>{const a=agg(rows.filter(r=>r.ay===m)).ulas;return `<span class="mchip"><small>${MO[m-1]}</small><b style="color:${col(a)}">${fp(a)}</b></span>`}).join('')}
+ else{charts.push(new Chart($('c4'),{type:'bar',data:{labels:q.map(x=>x[0].length>22?x[0].slice(0,21)+'…':x[0]),datasets:[{label:'Ulaşılabilirlik',data:q.map(x=>+x[1].ulas.toFixed(2)),backgroundColor:q.map(x=>col(x[1].ulas)),borderRadius:6}]},options:{...base,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{min:0,max:100,ticks:{color:ink,callback:v=>'%'+v},grid:{color:grid}},y:{ticks:{color:ink},grid:{display:false}}}}}));$('avM').innerHTML=''}
+ $('avL').innerHTML=q.map(([k,o])=>`<div class="ai"><div><span>${esc(k)}</span><b style="color:${col(o.ulas)}">${fp(o.ulas)}</b></div><div class="bar"><i style="width:${o.ulas}%;background:${col(o.ulas)}"></i></div><small>${fn(o.cevap)} / ${fn(o.gelen)} cevaplandı · kaçan ${fn(o.kacan)}</small></div>`).join('')}
+function drawGroups(rows){const s=$('grpSec');if(!detailed){s.classList.add('hide');return}s.classList.remove('hide');
+ const g=[...by(rows,r=>r.grup)].map(([k,v])=>[k,agg(v)]);
+ s.innerHTML='<h3>Hat Türü Kırılımı</h3><div class="tw"><table><thead><tr><th>Hat türü</th>'+COMPACT.map(k=>`<th>${M.find(m=>m[0]===k)[1]}</th>`).join('')+'</tr></thead><tbody>'+g.map(([k,o])=>`<tr><td>${k}</td>${COMPACT.map(c=>`<td>${fmt(o[c],M.find(m=>m[0]===c)[2])}</td>`).join('')}</tr>`).join('')+'</tbody></table></div>'}
+function drawTabs(){const t=mode==='bulk'?[['kuyruk','Kuyruk Özeti'],['ay','Ay Özeti'],['pivot','Kuyruk × Ay'],['detay','Tüm Satırlar']]:[['kuyruk','İstatistik']];
+ if(!t.some(x=>x[0]===view))view=t[0][0];
+ $('tabs').innerHTML=t.map(x=>`<button class="chip ${view===x[0]?'on':''}" data-v="${x[0]}">${x[1]}</button>`).join('');
+ $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.v;drawTabs();render()})}
+function tableModel(rows){
+ const cols=(detailed?M.map(m=>m[0]):COMPACT).map(k=>M.find(m=>m[0]===k));let lab=[],data=[];
+ if(view==='kuyruk'){lab=[['kuyruk','Kuyruk'],['grup','Hat türü']];data=[...by(rows,r=>r.kuyruk)].map(([k,v])=>({kuyruk:k,grup:v[0].grup,...agg(v)}))}
+ else if(view==='ay'){lab=[['ay','Ay']];data=[...by(rows,r=>r.ay)].map(([k,v])=>({ay:k,...agg(v)}))}
+ else if(view==='detay'){lab=[['ay','Ay'],['kuyruk','Kuyruk'],['grup','Hat türü']];data=rows.map(r=>({...r,...agg([r]),sl:r.sl}))}
+ return{cols,lab,data}}
+function drawTable(rows,T){
+ if(view==='pivot')return drawPivot(rows,T);
+ const{cols,lab,data}=tableModel(rows),s=sort[view]||(view==='ay'?{k:'ay',d:1}:{k:'gelen',d:-1});
+ data.sort((a,b)=>{const x=a[s.k],y=b[s.k];return(typeof x==='string'?x.localeCompare(y,'tr'):(x??-1)-(y??-1))*s.d});
+ const sel=k=>s.k===k?'s':'';const arrow=k=>s.k===k?(s.d>0?' ▲':' ▼'):'';
+ $('tw').innerHTML='<table><thead><tr>'+lab.map(l=>`<th class="l ${sel(l[0])}" data-k="${l[0]}">${l[1]}${arrow(l[0])}</th>`).join('')+cols.map(c=>`<th class="${sel(c[0])}" data-k="${c[0]}">${c[1]}${arrow(c[0])}</th>`).join('')+'</tr></thead><tbody>'
+  +data.map(r=>'<tr>'+lab.map(l=>`<td class="l">${l[0]==='ay'?MO[r.ay-1]:l[0]==='grup'?`<span class="tag">${esc(r.grup)}</span>`:esc(r[l[0]])}</td>`).join('')+cols.map(c=>`<td>${cell(r,c)}</td>`).join('')+'</tr>').join('')
+  +`<tr class="tot"><td>Toplam / Ort.</td>${'<td></td>'.repeat(lab.length-1)}${cols.map(c=>`<td>${fmt(T[c[0]],c[2])}</td>`).join('')}</tr></tbody></table>`;
+ $('tw').querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sort[view]={k,d:s.k===k?-s.d:(k==='kuyruk'||k==='grup'?1:-1)};drawTable(rows,T)})}
+function cell(r,c){const v=r[c[0]];if(c[0]==='ulas')return`<span class="${v>=95?'good':v<85?'bad':''}">${fp(v)}</span>`;if(c[0]==='sl')return`<span class="${v==null?'':v>=80?'good':'bad'}">${fp(v)}</span>`;return fmt(v,c[2])}
+function drawPivot(rows,T){const md=M.find(m=>m[0]===F.met),ms=[...F.months].filter(m=>rows.some(r=>r.ay===m)).sort((a,b)=>a-b);
+ const q=[...by(rows,r=>r.kuyruk)];
+ $('tw').innerHTML=`<table><thead><tr><th class="l">Kuyruk · ${md[1]}</th>${ms.map(m=>`<th>${MO[m-1]}</th>`).join('')}<th>Toplam / Ort.</th></tr></thead><tbody>`
+  +q.map(([k,v])=>`<tr><td class="l">${esc(k)}</td>${ms.map(m=>{const x=v.filter(r=>r.ay===m);return`<td>${x.length?fmt(agg(x)[F.met],md[2]):'—'}</td>`}).join('')}<td><b>${fmt(agg(v)[F.met],md[2])}</b></td></tr>`).join('')
+  +`<tr class="tot"><td>Toplam / Ort.</td>${ms.map(m=>`<td>${fmt(agg(rows.filter(r=>r.ay===m))[F.met],md[2])}</td>`).join('')}<td>${fmt(T[F.met],md[2])}</td></tr></tbody></table>`}
+
+/* ---------- Excel export ---------- */
+function sheetOf(data,lab,cols){return data.map(r=>{const o={};lab.forEach(l=>o[l[1]]=l[0]==='ay'?MO[r.ay-1]:r[l[0]]);cols.forEach(c=>o[c[1]]=c[2]==='d'?fd(r[c[0]]):c[2]==='p'?(r[c[0]]==null?'':+r[c[0]].toFixed(2)):r[c[0]]);return o})}
+async function exportX(all){
+ const rows=filt(all),cols=M,wb=XLSX.utils.book_new(),bulk=mode==='bulk';
+ const add=(n,d,l)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sheetOf(d,l,cols)),n);
+ const T=[{...agg(rows)}];add('Genel Toplam',T,[]);
+ if(bulk)add('Ay Özeti',[...by(rows,r=>r.ay)].sort((a,b)=>a[0]-b[0]).map(([k,v])=>({ay:k,...agg(v)})),[['ay','Ay']]);
+ add('Kuyruk Özeti',[...by(rows,r=>r.kuyruk)].map(([k,v])=>({kuyruk:k,grup:v[0].grup,...agg(v)})),[['kuyruk','Kuyruk'],['grup','Hat türü']]);
+ add('Detay',rows.map(r=>({...r,...agg([r]),sl:r.sl})),[['ay','Ay'],['kuyruk','Kuyruk'],['grup','Hat türü']]);
+ if(!bulk)wb.SheetNames=['Kuyruk Özeti','Genel Toplam','Detay'].filter(n=>wb.SheetNames.includes(n));
+ const d=await claude.use('downloads');if(!d)return toast('Bu görünümde dosya indirme kapalı; artifact’ı claude.ai içinde açın.');
+ const out=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+ try{await d.save({filename:`cagri-raporu-${bulk?year:'tek'}${all?'-tumu':'-filtreli'}.xlsx`,data:new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code!=='declined')toast('İndirme başarısız: '+(e.message||e.code))}}
+$('xF').onclick=()=>exportX(false);$('xA').onclick=()=>exportX(true);
+$('jS').onclick=async()=>{const d=await claude.use('downloads');if(!d)return toast('Bu görünümde dosya indirme kapalı; artifact’ı claude.ai içinde açın.');try{await d.save({filename:`cagri-verisi-${mode==='bulk'?year:'tek'}.json`,data:JSON.stringify({v:1,mode,year,meta,recs})})}catch(e){if(e&&e.code!=='declined')toast('Kaydedilemedi: '+(e.message||e.code))}};
+$('jl').onclick=()=>$('ji').click();
+$('ji').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.recs)||!d.recs.length)throw 0;setMode(d.mode==='bulk'?'bulk':'single');recs=d.recs;year=d.year||year;meta=d.meta||f.name;init()}catch(x){toast('Geçersiz JSON dosyası')}};
+setMode('single');
+</script></body></html>
